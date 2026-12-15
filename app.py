@@ -2008,7 +2008,7 @@ components.html(
             var lastTime = 0;
             var totalTime = 0;
             var frameCount = 0;
-            var enabled = false;
+            var enabled = true;
 
             var story = null;
             function resetStory() {
@@ -2032,7 +2032,7 @@ components.html(
             resetStory();
 
             try {
-                enabled = localStorage.getItem('mieszkanie_snow_enabled') === '1';
+                enabled = localStorage.getItem('mieszkanie_snow_enabled') === '0';
             } catch (e) {}
 
             function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
