@@ -2032,7 +2032,7 @@ components.html(
             resetStory();
 
             try {
-                enabled = localStorage.getItem('mieszkanie_snow_enabled') === '0';
+                enabled = localStorage.getItem('mieszkanie_snow_enabled') !== '0';
             } catch (e) {}
 
             function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
