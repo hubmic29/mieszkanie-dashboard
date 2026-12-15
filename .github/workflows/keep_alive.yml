@@ -4,10 +4,10 @@ on:
   schedule:
     # Uruchamia się co 8 godzin (00:15, 08:15, 16:15 UTC)
     - cron: '15 */8 * * *'
-  workflow_dispatch: # Pozwala uruchomić ręcznie do testu
+  workflow_dispatch:
 
 jobs:
-  wake-up:
+  wake-up-and-check:
     runs-on: ubuntu-latest
     steps:
       - name: Konfiguracja Pythona
@@ -15,12 +15,12 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Instalacja Playwright i Chromium
+      - name: Instalacja Playwright, Chromium i sterownika PostgreSQL
         run: |
-          pip install playwright
+          pip install playwright "psycopg[binary]"
           playwright install --with-deps chromium
 
-      - name: Odwiedzenie strony i wybudzenie aplikacji
+      - name: Odwiedzenie strony i wybudzenie Streamlit
         env:
           APP_URL: "https://mieszkanie-babci.streamlit.app"
         run: |
@@ -37,7 +37,6 @@ jobs:
               page.goto(url, wait_until="domcontentloaded", timeout=60000)
               page.wait_for_timeout(10000)
 
-              # Jeśli Streamlit uśpił aplikację, kliknij przycisk wybudzania
               wake_selectors = [
                   'button:has-text("Yes, get this app back up")',
                   'button:has-text("get this app back up")',
@@ -52,22 +51,96 @@ jobs:
                       page.wait_for_timeout(30000)
                       break
 
-              # Dodatkowa chwila na pełne załadowanie app.py i zapytanie do Supabase
               page.wait_for_timeout(6000)
-
-              loaded = False
-              for frame in page.frames:
-                  try:
-                      if frame.locator("text=Mieszkanie Babci").count() > 0:
-                          loaded = True
-                          break
-                  except Exception:
-                      pass
-
-              if loaded:
-                  print("Sukces: Aplikacja jest aktywna i połączyła się z bazą Supabase.")
-              else:
-                  print("Strona otwarta, ale nie wykryto nagłówka — sprawdź, czy APP_URL jest poprawny.")
-
               browser.close()
+              print("Zakończono sprawdzanie Streamlit.")
+          EOF
+
+      - name: Podtrzymanie Supabase i alerty terminów (umowa / ubezpieczenie)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          ALERT_TO_EMAIL: ${{ secrets.ALERT_TO_EMAIL }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - << 'EOF'
+          import os
+          import smtplib
+          from datetime import date, datetime, timezone
+          from email.message import EmailMessage
+          import psycopg
+
+          db_url = os.environ.get("DATABASE_URL", "").strip()
+          if not db_url:
+              print("Pominięto krok DB: brak sekretu DATABASE_URL w GitHub Actions.")
+              raise SystemExit(0)
+
+          # SQLAlchemy używa czasem prefiksu postgresql+psycopg://, czysty psycopg wymaga postgresql://
+          conn_url = db_url.replace("postgresql+psycopg://", "postgresql://")
+
+          with psycopg.connect(conn_url, connect_timeout=15) as conn:
+              with conn.cursor() as cur:
+                  cur.execute("SELECT lease_end_date, insurance_end_date FROM settings WHERE id = 1;")
+                  row = cur.fetchone()
+
+          print("Sukces: Połączono z bazą Supabase (baza pozostaje aktywna).")
+          if not row:
+              raise SystemExit(0)
+
+          lease_end, ins_end = row
+          today = date.today()
+          alerts = []
+
+          if ins_end:
+              days_ins = (ins_end - today).days
+              if days_ins < 0:
+                  alerts.append(f"- UBEZPIECZENIE MIESZKANIA wygasło {-days_ins} dni temu ({ins_end.strftime('%d.%m.%Y')})!")
+              elif days_ins <= 30:
+                  alerts.append(f"- UBEZPIECZENIE MIESZKANIA kończy się za {days_ins} dni ({ins_end.strftime('%d.%m.%Y')}).")
+
+          if lease_end:
+              days_lease = (lease_end - today).days
+              if days_lease < 0:
+                  alerts.append(f"- UMOWA NAJMU wygasła {-days_lease} dni temu ({lease_end.strftime('%d.%m.%Y')})!")
+              elif days_lease <= 30:
+                  alerts.append(f"- UMOWA NAJMU kończy się za {days_lease} dni ({lease_end.strftime('%d.%m.%Y')}).")
+
+          if not alerts:
+              print("Brak zbliżających się terminów (< 30 dni).")
+              raise SystemExit(0)
+
+          print("Wykryte alerty:\n" + "\n".join(alerts))
+
+          # Wysyłaj maila przy ręcznym teście albo raz dziennie rano (okolice 08:15 UTC)
+          now_utc_hour = datetime.now(timezone.utc).hour
+          event_name = os.environ.get("EVENT_NAME", "")
+          if event_name != "workflow_dispatch" and now_utc_hour not in (7, 8, 9):
+              print("Poza porannym oknem wysyłki — mail zostanie wysłany rano, żeby nie spamować.")
+              raise SystemExit(0)
+
+          smtp_email = os.environ.get("SMTP_EMAIL", "").strip()
+          smtp_pass = os.environ.get("SMTP_APP_PASSWORD", "").strip()
+          to_email = os.environ.get("ALERT_TO_EMAIL", "").strip() or smtp_email
+
+          if not (smtp_email and smtp_pass and to_email):
+              print("Nie wysłano maila: dodaj sekrety SMTP_EMAIL i SMTP_APP_PASSWORD w ustawieniach GitHub.")
+              raise SystemExit(0)
+
+          msg = EmailMessage()
+          msg["Subject"] = "Mieszkanie Babci — przypomnienie o ważnym terminie"
+          msg["From"] = smtp_email
+          msg["To"] = to_email
+          msg.set_content(
+              "Cześć,\n\n"
+              "Zbliża się ważny termin w panelu Mieszkanie Babci:\n\n"
+              + "\n".join(alerts)
+              + "\n\nSprawdź szczegóły w panelu: https://mieszkanie-babci.streamlit.app\n"
+          )
+
+          with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+              smtp.login(smtp_email, smtp_pass)
+              smtp.send_message(msg)
+
+          print(f"Wysłano przypomnienie e-mail na adres: {to_email}")
           EOF
