@@ -8,9 +8,10 @@ from sqlalchemy import create_engine, text
 import streamlit as st
 import streamlit.components.v1 as components
 
-# 1. Konfiguracja strony
+# 1. Konfiguracja strony (z własną ikoną)
 st.set_page_config(
     page_title="Mieszkanie Babci — Panel Inwestycji",
+    page_icon=":material/home:",
     layout="centered",
     initial_sidebar_state="collapsed",
 )
@@ -37,10 +38,21 @@ SVG_DROP = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewB
 SVG_FLAME = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>'
 
 POLISH_MONTHS = {
-    1: "Styczeń", 2: "Luty", 3: "Marzec", 4: "Kwiecień",
-    5: "Maj", 6: "Czerwiec", 7: "Lipiec", 8: "Sierpień",
-    9: "Wrzesień", 10: "Październik", 11: "Listopad", 12: "Grudzień",
+    1: "Styczeń",
+    2: "Luty",
+    3: "Marzec",
+    4: "Kwiecień",
+    5: "Maj",
+    6: "Czerwiec",
+    7: "Lipiec",
+    8: "Sierpień",
+    9: "Wrzesień",
+    10: "Październik",
+    11: "Listopad",
+    12: "Grudzień",
 }
+
+IS_WINTER = date.today().month in (11, 12, 1, 2)
 
 
 def fmt_zl(val, decimals=2):
@@ -56,8 +68,8 @@ def fmt_days(n):
     return "1 dzień" if n_abs == 1 else f"{n_abs} dni"
 
 
-# 3. Silnik śniegu (zbieranie się na kafelkach + karcie logowania + dolna zaspa i bałwan) + GSAP
-def render_snow_and_animations(mode="dashboard", run_gsap=True):
+# 3. Silnik śniegu (sezonowy: XI-II auto, kafelki + zaspa + bałwan) + ikona PWA/Favicon + GSAP
+def render_snow_and_animations(mode="dashboard", run_gsap=True, is_winter=IS_WINTER):
     gsap_block = (
         r"""
     function runGsapCounters() {
@@ -95,12 +107,74 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
     <script>
     __GSAP_BLOCK__
 
+    // Własna ikona aplikacji dla kart przeglądarki i skrótu na ekranie głównym telefonu
+    (function injectAppIcon() {
+        const parentDoc = window.parent.document;
+        if (parentDoc.getElementById('mieszkanie-app-icon-link')) return;
+        try {
+            const c = document.createElement('canvas');
+            c.width = 192;
+            c.height = 192;
+            const g = c.getContext('2d');
+
+            const bg = g.createLinearGradient(0, 0, 192, 192);
+            bg.addColorStop(0, '#0f172a');
+            bg.addColorStop(1, '#064e3b');
+            g.fillStyle = bg;
+            g.beginPath();
+            g.roundRect(0, 0, 192, 192, 42);
+            g.fill();
+
+            g.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+            g.lineWidth = 6;
+            g.beginPath();
+            g.roundRect(6, 6, 180, 180, 38);
+            g.stroke();
+
+            // Ikona domku
+            g.strokeStyle = '#34d399';
+            g.lineWidth = 11;
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            g.beginPath();
+            g.moveTo(46, 94);
+            g.lineTo(96, 48);
+            g.lineTo(146, 94);
+            g.stroke();
+
+            g.beginPath();
+            g.moveTo(58, 86);
+            g.lineTo(58, 144);
+            g.lineTo(134, 144);
+            g.lineTo(134, 86);
+            g.stroke();
+
+            g.strokeStyle = '#38bdf8';
+            g.beginPath();
+            g.moveTo(82, 144);
+            g.lineTo(82, 108);
+            g.lineTo(110, 108);
+            g.lineTo(110, 144);
+            g.stroke();
+
+            const pngUrl = c.toDataURL('image/png');
+            ['icon', 'shortcut icon', 'apple-touch-icon'].forEach(function(rel, idx) {
+                const link = parentDoc.createElement('link');
+                if (idx === 0) link.id = 'mieszkanie-app-icon-link';
+                link.rel = rel;
+                link.type = 'image/png';
+                link.href = pngUrl;
+                parentDoc.head.appendChild(link);
+            });
+        } catch (e) {}
+    })();
+
     (function initParentSnow() {
         const parentWin = window.parent;
         const parentDoc = parentWin.document;
         const targetMode = "__SNOW_MODE__";
 
-        if (parentDoc.getElementById('mieszkanie-snow-script-v8')) {
+        if (parentDoc.getElementById('mieszkanie-snow-script-v9')) {
             if (typeof parentWin.__setSnowMode === 'function') {
                 parentWin.__setSnowMode(targetMode);
             }
@@ -118,6 +192,7 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
             'mieszkanie-snow-script-v5',
             'mieszkanie-snow-script-v6',
             'mieszkanie-snow-script-v7',
+            'mieszkanie-snow-script-v8',
             'snow-toggle-widget',
             'snow-canvas-overlay',
             'snow-widget-styles'
@@ -127,7 +202,7 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
         });
 
         const script = parentDoc.createElement('script');
-        script.id = 'mieszkanie-snow-script-v8';
+        script.id = 'mieszkanie-snow-script-v9';
         script.textContent = `
         (function() {
             if (document.getElementById('snow-toggle-widget')) return;
@@ -224,10 +299,11 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
             var totalTime = 0;
             var frameCount = 0;
             var currentMode = "__SNOW_MODE__";
-            var userPref = true;
+            var isWinter = __IS_WINTER__;
+            var prefKey = isWinter ? 'mieszkanie_snow_winter' : 'mieszkanie_snow_offseason';
+            var userPref = isWinter;
             var stopped = false;
 
-            // Przechowywanie czap śniegu przypisanych do konkretnych kafelków DOM
             var cardSnowMap = new WeakMap();
             var trackedCards = [];
             var lastCardScan = 0;
@@ -254,12 +330,15 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
             resetStory();
 
             try {
-                userPref = localStorage.getItem('mieszkanie_snow_enabled') !== '0';
+                var savedPref = localStorage.getItem(prefKey);
+                if (savedPref === '1') userPref = true;
+                else if (savedPref === '0') userPref = false;
             } catch (e) {}
 
             function isSnowActive() {
                 if (stopped) return false;
-                return currentMode === 'login' ? true : userPref;
+                if (currentMode === 'login') return isWinter;
+                return userPref;
             }
 
             function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -312,7 +391,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
                     swaySpeed: 0.7 + Math.random() * 1.1,
                     phase: Math.random() * Math.PI * 2,
                     alpha: 0.48 + Math.random() * 0.5,
-                    // Część płatków osiada na kafelkach, reszta zawsze dociera do dolnej zaspy
                     canLandCard: Math.random() < 0.48
                 };
             }
@@ -385,7 +463,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
                 }
             }
 
-            // --- OBSŁUGA ŚNIEGU NA KAFELKACH I KARCIE LOGOWANIA ---
             function scanCardTargets(now) {
                 if (now - lastCardScan < 420 && trackedCards.length > 0) return;
                 lastCardScan = now;
@@ -492,7 +569,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
 
                     if (c.state.maxVal < 0.35) continue;
 
-                    // Płynne zanikanie tuż przy górnym pasku przeglądarki
                     var fadeAlpha = clamp((c.topY - 8) / 28, 0, 1);
                     if (fadeAlpha <= 0.02) continue;
 
@@ -516,7 +592,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
                     if (c.isLogin) {
                         ctx.lineTo(c.leftX, baseY);
                     } else {
-                        // Delikatne otulenie górnej krawędzi kafelka na dashboardzie
                         ctx.quadraticCurveTo((c.leftX + c.rightX) * 0.5, baseY + 2.6, c.leftX, baseY);
                     }
                     ctx.closePath();
@@ -859,7 +934,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
                     }
                 }
 
-                // Pobranie widocznych kafelków w tej klatce
                 var visibleCards = getVisibleCards(now, isMobile);
 
                 drawSnowmanBody(smX, y1, y2, y3, r1, r2, r3, S);
@@ -877,7 +951,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
                     if (fl.x > W + 6) fl.x = -6;
                     if (fl.x < -6) fl.x = W + 6;
 
-                    // Sprawdzanie lądowania na górnej krawędzi widocznych kafelków
                     var landedOnCard = false;
                     if (fl.canLandCard && visibleCards.length > 0) {
                         for (var ci = 0; ci < visibleCards.length; ci++) {
@@ -918,7 +991,6 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
                     ctx.fill();
                 }
 
-                // Rysowanie czap śniegu na kafelkach / karcie logowania
                 smoothAndDrawCardSnow(visibleCards);
 
                 for (var p = puffs.length - 1; p >= 0; p--) {
@@ -1018,7 +1090,7 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
             btn.addEventListener('click', function() {
                 userPref = !userPref;
                 try {
-                    localStorage.setItem('mieszkanie_snow_enabled', userPref ? '1' : '0');
+                    localStorage.setItem(prefKey, userPref ? '1' : '0');
                 } catch (e) {}
                 applyState();
             });
@@ -1038,13 +1110,14 @@ def render_snow_and_animations(mode="dashboard", run_gsap=True):
         parentDoc.body.appendChild(script);
     })();
     </script>
-    """
-        .replace("__GSAP_BLOCK__", gsap_block)
+    """.replace("__GSAP_BLOCK__", gsap_block)
         .replace("__SNOW_MODE__", mode)
+        .replace("__IS_WINTER__", "true" if is_winter else "false")
     )
     components.html(html_code, height=0)
 
-# 4. Nowoczesny CSS (tło na html/body, aby śnieg mógł padać ZA kartą logowania)
+
+# 4. Nowoczesny CSS
 st.markdown(
     """
 <style>
@@ -1466,11 +1539,12 @@ html, body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     background: rgba(30, 41, 59, 0.45);
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 12px;
-    padding: 12px 16px;
-    margin-bottom: 8px;
+    padding: 11px 15px;
+    margin-bottom: 6px;
 }
 
 .activity-note {
@@ -1542,38 +1616,118 @@ hr {
 )
 
 
-# 5. Połączenie z bazą Supabase i automatyczne migracje
+# 5. Połączenie z Supabase + jednorazowe migracje (@st.cache_resource) + cache odczytów (@st.cache_data)
 @st.cache_resource
 def get_engine():
     return create_engine(st.secrets["DATABASE_URL"], pool_pre_ping=True)
 
 
-engine = get_engine()
-
-with engine.begin() as conn:
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS total_renovations NUMERIC(10, 2) DEFAULT 0;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS is_rented BOOLEAN DEFAULT TRUE;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS earned_interest NUMERIC(10, 2) DEFAULT 0;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS savings_goal NUMERIC(10, 2) DEFAULT 50000;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS rent_paid_month TEXT DEFAULT '';"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS rent_due_day INTEGER DEFAULT 10;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS lease_end_date DATE;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS deposit_amount NUMERIC(10, 2) DEFAULT 0;"))
-    conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS insurance_end_date DATE;"))
-    conn.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS income_history (
-                id BIGSERIAL PRIMARY KEY,
-                payment_date DATE NOT NULL,
-                amount NUMERIC(10, 2) NOT NULL,
-                tax_amount NUMERIC(10, 2) DEFAULT 0,
-                note TEXT,
-                created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-            );
-            """
+@st.cache_resource
+def init_db_schema(_engine):
+    with _engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS total_renovations NUMERIC(10, 2) DEFAULT 0;"
+            )
         )
-    )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS is_rented BOOLEAN DEFAULT TRUE;"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS earned_interest NUMERIC(10, 2) DEFAULT 0;"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS savings_goal NUMERIC(10, 2) DEFAULT 50000;"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS rent_paid_month TEXT DEFAULT '';"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS rent_due_day INTEGER DEFAULT 10;"
+            )
+        )
+        conn.execute(
+            text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS lease_end_date DATE;")
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS deposit_amount NUMERIC(10, 2) DEFAULT 0;"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE settings ADD COLUMN IF NOT EXISTS insurance_end_date DATE;"
+            )
+        )
+        conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS income_history (
+                    id BIGSERIAL PRIMARY KEY,
+                    payment_date DATE NOT NULL,
+                    amount NUMERIC(10, 2) NOT NULL,
+                    tax_amount NUMERIC(10, 2) DEFAULT 0,
+                    savings_amount NUMERIC(10, 2) DEFAULT 0,
+                    note TEXT,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+                );
+                """))
+        conn.execute(
+            text(
+                "ALTER TABLE income_history ADD COLUMN IF NOT EXISTS savings_amount NUMERIC(10, 2) DEFAULT 0;"
+            )
+        )
+    return True
+
+
+engine = get_engine()
+init_db_schema(engine)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def load_dashboard_data():
+    with engine.connect() as conn:
+        row = (
+            conn.execute(text("SELECT * FROM settings WHERE id = 1"))
+            .mappings()
+            .fetchone()
+        )
+        settings_dict = dict(row) if row else {}
+        tasks = pd.read_sql(
+            text(
+                "SELECT id, title, priority, status, estimated_cost, assigned_to FROM"
+                " renovations ORDER BY CASE WHEN status='Do zrobienia' THEN 1 WHEN"
+                " status='W trakcie' THEN 2 ELSE 3 END, id DESC"
+            ),
+            conn,
+        )
+        meters = pd.read_sql(
+            text(
+                "SELECT id, reading_date, meter_type, value, note FROM meters ORDER"
+                " BY reading_date DESC, id DESC"
+            ),
+            conn,
+        )
+        history = pd.read_sql(
+            text(
+                "SELECT id, payment_date, amount, tax_amount, COALESCE(savings_amount, 0) AS savings_amount, note"
+                " FROM income_history ORDER BY payment_date DESC, id DESC LIMIT 10"
+            ),
+            conn,
+        )
+    return settings_dict, tasks, meters, history
+
+
+def clear_data_cache():
+    load_dashboard_data.clear()
+
 
 # 6. Obsługa ciasteczek (zapamiętywanie logowania na 30 dni) i sesji
 cookie_manager = stx.CookieManager(key="mieszkanie_cookies")
@@ -1600,7 +1754,11 @@ if "page" not in st.session_state:
     st.session_state.page = "dashboard"
 
 saved_token = cookie_manager.get(cookie="auth_token")
-if not st.session_state.logged_in and not st.session_state.logout_clicked and saved_token:
+if (
+    not st.session_state.logged_in
+    and not st.session_state.logout_clicked
+    and saved_token
+):
     if saved_token == token_admin:
         st.session_state.logged_in = True
         st.session_state.role = "admin"
@@ -1611,7 +1769,7 @@ if not st.session_state.logged_in and not st.session_state.logout_clicked and sa
         st.session_state.user_name = "Rodzina"
 
 # =========================================================
-# EKRAN LOGOWANIA (SZKLANA KARTA + ŚNIEG ZA KARTĄ)
+# EKRAN LOGOWANIA (SZKLANA KARTA + ŚNIEG ZA KARTĄ W SEZONIE)
 # =========================================================
 if not st.session_state.logged_in:
     st.markdown(
@@ -1801,7 +1959,7 @@ if not st.session_state.logged_in:
             f'<div class="login-pill">{SVG_LOCK_SM} Panel inwestycji · Dostęp chroniony</div>'
             f'<h2 class="login-title">Mieszkanie Babci</h2>'
             f'<p class="login-sub">Wpisz swoje dane, aby otworzyć podsumowanie</p>'
-            f'</div>',
+            f"</div>",
             unsafe_allow_html=True,
         )
         user = st.text_input("Login").strip().lower()
@@ -1848,36 +2006,13 @@ if not st.session_state.logged_in:
         unsafe_allow_html=True,
     )
 
-    render_snow_and_animations(mode="login", run_gsap=False)
+    render_snow_and_animations(mode="login", run_gsap=False, is_winter=IS_WINTER)
     st.stop()
 
 is_admin = st.session_state.role == "admin"
 
-# --- POBRANIE DANYCH Z BAZY ---
-with engine.connect() as conn:
-    s = conn.execute(text("SELECT * FROM settings WHERE id = 1")).mappings().fetchone()
-    df_tasks = pd.read_sql(
-        text(
-            "SELECT id, title, priority, status, estimated_cost, assigned_to FROM"
-            " renovations ORDER BY CASE WHEN status='Do zrobienia' THEN 1 WHEN"
-            " status='W trakcie' THEN 2 ELSE 3 END, id DESC"
-        ),
-        conn,
-    )
-    df_meters = pd.read_sql(
-        text(
-            "SELECT id, reading_date, meter_type, value, note FROM meters ORDER"
-            " BY reading_date DESC, id DESC"
-        ),
-        conn,
-    )
-    df_history = pd.read_sql(
-        text(
-            "SELECT id, payment_date, amount, tax_amount, note FROM income_history"
-            " ORDER BY payment_date DESC, id DESC LIMIT 10"
-        ),
-        conn,
-    )
+# --- POBRANIE DANYCH Z BAZY (Z CACHE) ---
+s, df_tasks, df_meters, df_history = load_dashboard_data()
 
 
 def get_val(key, default=0.0):
@@ -1933,7 +2068,9 @@ with top1:
         rent_badge = '<span class="status-pill-empty"><span class="dot-red"></span>Niewynajmowane</span>'
         pay_badge = ""
 
-    admin_tag_html = '<div class="admin-badge">Tryb: Administrator</div>' if is_admin else ""
+    admin_tag_html = (
+        '<div class="admin-badge">Tryb: Administrator</div>' if is_admin else ""
+    )
 
     st.markdown(
         f'<div class="header-wrap"><span class="header-title">{SVG_HOME} Mieszkanie Babci</span>{rent_badge}{pay_badge}</div>{admin_tag_html}',
@@ -1980,6 +2117,7 @@ if is_admin:
                     text("UPDATE settings SET is_rented = :r WHERE id = 1"),
                     {"r": not is_rented},
                 )
+            clear_data_cache()
             st.rerun()
 else:
     nav1, nav2 = st.columns(2)
@@ -2092,7 +2230,9 @@ def render_tile(tile, delay_idx=0):
     st.markdown(html, unsafe_allow_html=True)
 
     if is_admin:
-        with st.popover(f"Edytuj: {tile['title']}", icon=":material/edit:", use_container_width=True):
+        with st.popover(
+            f"Edytuj: {tile['title']}", icon=":material/edit:", use_container_width=True
+        ):
             mode = st.radio(
                 "Tryb zmiany:",
                 ["Dodaj kwotę do obecnej wartości", "Ustaw nową kwotę całkowitą"],
@@ -2120,6 +2260,7 @@ def render_tile(tile, delay_idx=0):
                         f" = :l, {tile['col_date']} = :d WHERE id = 1"
                     )
                     conn.execute(q, {"v": new_total, "l": amount, "d": now_ts})
+                clear_data_cache()
                 st.rerun()
 
 
@@ -2158,20 +2299,20 @@ if st.session_state.page == "dashboard":
     hero_html = (
         f'<div class="hero-card">'
         f'<div class="hero-top">'
-        f'<div>'
+        f"<div>"
         f'<div class="hero-label">Bilans Mieszkania (Przychód netto - Wydatki)</div>'
         f'<div class="hero-big-val"><span class="gsap-counter" data-target="{net_balance:.2f}" data-decimals="2" data-suffix=" zł">{fmt_zl(net_balance, 2)}</span></div>'
-        f'</div>'
+        f"</div>"
         f'<div class="hero-sub-pill">Łączne koszty: {fmt_zl(total_costs, 0)}</div>'
-        f'</div>'
+        f"</div>"
         f'<div class="prog-wrap">'
         f'<div class="prog-head">'
-        f'<span>Cel oszczędnościowy: {fmt_zl(v_savings, 0)} / {fmt_zl(savings_goal, 0)}</span>'
+        f"<span>Cel oszczędnościowy: {fmt_zl(v_savings, 0)} / {fmt_zl(savings_goal, 0)}</span>"
         f'<span style="color:#34d399;">{goal_pct:.1f}%</span>'
-        f'</div>'
+        f"</div>"
         f'<div class="prog-track"><div class="prog-fill" style="width: {goal_pct:.1f}%;"></div></div>'
-        f'</div>'
-        f'</div>'
+        f"</div>"
+        f"</div>"
     )
     st.markdown(hero_html, unsafe_allow_html=True)
 
@@ -2181,12 +2322,36 @@ if st.session_state.page == "dashboard":
             with st.expander("Szybkie rozliczenie czynszu", icon=":material/bolt:"):
                 with st.form("quick_rent_form", clear_on_submit=True):
                     q_date = st.date_input("Data wpływu", value=today)
-                    q_gross = st.number_input("Kwota czynszu od najemcy (zł)", min_value=0.0, value=2300.0, step=50.0)
-                    q_tax_rate = st.number_input("Podatek ryczałt (%)", min_value=0.0, max_value=30.0, value=8.5, step=0.5)
-                    q_to_savings = st.number_input("Ile na Konto Oszczędnościowe (zł)", min_value=0.0, value=1500.0, step=50.0)
-                    q_note = st.text_input("Opis", placeholder=f"np. Czynsz za {current_month_pl.lower()} {today.year}")
+                    q_gross = st.number_input(
+                        "Kwota czynszu od najemcy (zł)",
+                        min_value=0.0,
+                        value=2300.0,
+                        step=50.0,
+                    )
+                    q_tax_rate = st.number_input(
+                        "Podatek ryczałt (%)",
+                        min_value=0.0,
+                        max_value=30.0,
+                        value=8.5,
+                        step=0.5,
+                    )
+                    q_to_savings = st.number_input(
+                        "Ile na Konto Oszczędnościowe (zł)",
+                        min_value=0.0,
+                        value=1500.0,
+                        step=50.0,
+                    )
+                    q_note = st.text_input(
+                        "Opis",
+                        placeholder=f"np. Czynsz za {current_month_pl.lower()} {today.year}",
+                    )
 
-                    if st.form_submit_button("Zaksięguj cały miesiąc", icon=":material/check_circle:", use_container_width=True, type="primary"):
+                    if st.form_submit_button(
+                        "Zaksięguj cały miesiąc",
+                        icon=":material/check_circle:",
+                        use_container_width=True,
+                        type="primary",
+                    ):
                         calc_tax = round(q_gross * (q_tax_rate / 100.0), 2)
                         calc_net = round(q_gross - calc_tax, 2)
                         now_ts = datetime.now()
@@ -2204,26 +2369,43 @@ if st.session_state.page == "dashboard":
                                     "rent_paid_month = :ym "
                                     "WHERE id = 1"
                                 ),
-                                {"net": calc_net, "tax": calc_tax, "sav": q_to_savings, "d": now_ts, "ym": paid_ym},
+                                {
+                                    "net": calc_net,
+                                    "tax": calc_tax,
+                                    "sav": q_to_savings,
+                                    "d": now_ts,
+                                    "ym": paid_ym,
+                                },
                             )
                             conn.execute(
                                 text(
-                                    "INSERT INTO income_history (payment_date, amount, tax_amount, note) "
-                                    "VALUES (:pd, :amt, :tax, :note)"
+                                    "INSERT INTO income_history (payment_date, amount, tax_amount, savings_amount, note) "
+                                    "VALUES (:pd, :amt, :tax, :sav, :note)"
                                 ),
                                 {
                                     "pd": q_date,
                                     "amt": calc_net,
                                     "tax": calc_tax,
-                                    "note": q_note or f"Rozliczenie najmu ({q_date.strftime('%m.%Y')})",
+                                    "sav": q_to_savings,
+                                    "note": q_note
+                                    or f"Rozliczenie najmu ({q_date.strftime('%m.%Y')})",
                                 },
                             )
-                        st.success(f"Zaksięgowano: +{fmt_zl(calc_net)} netto i oznaczono {current_month_pl} jako opłacony.")
+                        clear_data_cache()
+                        st.success(
+                            f"Zaksięgowano: +{fmt_zl(calc_net)} netto i oznaczono {current_month_pl} jako opłacony."
+                        )
                         st.rerun()
 
         with adm_c2:
-            pay_btn_label = "Cofnij wpłatę" if is_paid_this_month else f"{current_month_pl}: Opłacone"
-            pay_btn_icon = ":material/undo:" if is_paid_this_month else ":material/check_circle:"
+            pay_btn_label = (
+                "Cofnij wpłatę"
+                if is_paid_this_month
+                else f"{current_month_pl}: Opłacone"
+            )
+            pay_btn_icon = (
+                ":material/undo:" if is_paid_this_month else ":material/check_circle:"
+            )
             if st.button(pay_btn_label, icon=pay_btn_icon, use_container_width=True):
                 new_ym = "" if is_paid_this_month else current_ym
                 with engine.begin() as conn:
@@ -2231,14 +2413,21 @@ if st.session_state.page == "dashboard":
                         text("UPDATE settings SET rent_paid_month = :ym WHERE id = 1"),
                         {"ym": new_ym},
                     )
+                clear_data_cache()
                 st.rerun()
 
         with adm_c3:
             with st.popover("Cel", icon=":material/flag:", use_container_width=True):
-                new_goal = st.number_input("Kwota celu (zł)", min_value=1000.0, value=savings_goal, step=5000.0)
+                new_goal = st.number_input(
+                    "Kwota celu (zł)", min_value=1000.0, value=savings_goal, step=5000.0
+                )
                 if st.button("Zapisz cel", use_container_width=True, type="primary"):
                     with engine.begin() as conn:
-                        conn.execute(text("UPDATE settings SET savings_goal = :g WHERE id = 1"), {"g": new_goal})
+                        conn.execute(
+                            text("UPDATE settings SET savings_goal = :g WHERE id = 1"),
+                            {"g": new_goal},
+                        )
+                    clear_data_cache()
                     st.rerun()
 
     # Sekcja: Umowa najmu, kaucja i termin ubezpieczenia
@@ -2258,22 +2447,26 @@ if st.session_state.page == "dashboard":
                 l_accent = "accent-rose card-danger"
                 l_status_html = f'<div class="fin-badge-red">{SVG_ALERT_SM} Wymaga przedłużenia</div>'
             elif days_lease <= 30:
-                l_val_html = f'<span style="color:#fbbf24;">Za {fmt_days(days_lease)}</span>'
+                l_val_html = (
+                    f'<span style="color:#fbbf24;">Za {fmt_days(days_lease)}</span>'
+                )
                 l_accent = "accent-amber card-warn"
                 l_status_html = f'<div class="fin-badge-amber">{SVG_ALERT_SM} Koniec umowy wkrótce</div>'
             else:
-                l_val_html = f'Za {fmt_days(days_lease)}'
+                l_val_html = f"Za {fmt_days(days_lease)}"
                 l_accent = "accent-sky"
                 l_status_html = f'<div class="fin-badge-sky">Kaucja zwrotna: {fmt_zl(deposit_amount, 0)}</div>'
 
-            extra_deposit = f" · Kaucja: {fmt_zl(deposit_amount, 0)}" if days_lease <= 30 else ""
+            extra_deposit = (
+                f" · Kaucja: {fmt_zl(deposit_amount, 0)}" if days_lease <= 30 else ""
+            )
             st.markdown(
                 f'<div class="fin-card {l_accent}" style="padding: 16px 18px;">'
                 f'<div class="fin-title">{SVG_FILE_SM} Umowa najmu i kaucja</div>'
                 f'<div class="fin-value" style="font-size: 1.45rem; margin-bottom: 10px;">{l_val_html}</div>'
-                f'{l_status_html}'
+                f"{l_status_html}"
                 f'<div class="fin-date">{SVG_CLOCK} Koniec umowy: {lease_date_str}{extra_deposit}</div>'
-                f'</div>',
+                f"</div>",
                 unsafe_allow_html=True,
             )
         else:
@@ -2283,7 +2476,7 @@ if st.session_state.page == "dashboard":
                 f'<div class="fin-value" style="font-size: 1.25rem; color:#94a3b8; margin-bottom: 10px;">Nie ustawiono daty</div>'
                 f'<div class="fin-badge-sky">Kaucja zwrotna: {fmt_zl(deposit_amount, 0)}</div>'
                 f'<div class="fin-date">{SVG_CLOCK} Ustaw datę w panelu Admina</div>'
-                f'</div>',
+                f"</div>",
                 unsafe_allow_html=True,
             )
 
@@ -2294,23 +2487,29 @@ if st.session_state.page == "dashboard":
             if days_ins < 0:
                 i_val_html = f'<span style="color:#f87171;">Wygasło {fmt_days(days_ins)} temu</span>'
                 i_accent = "accent-rose card-danger"
-                i_badge = f'<div class="fin-badge-red">{SVG_ALERT_SM} Polisa wygasła</div>'
+                i_badge = (
+                    f'<div class="fin-badge-red">{SVG_ALERT_SM} Polisa wygasła</div>'
+                )
             elif days_ins <= 30:
-                i_val_html = f'<span style="color:#fbbf24;">Za {fmt_days(days_ins)}</span>'
+                i_val_html = (
+                    f'<span style="color:#fbbf24;">Za {fmt_days(days_ins)}</span>'
+                )
                 i_accent = "accent-amber card-warn"
                 i_badge = f'<div class="fin-badge-amber">{SVG_ALERT_SM} Odnów polisę wkrótce</div>'
             else:
-                i_val_html = f'Za {fmt_days(days_ins)}'
+                i_val_html = f"Za {fmt_days(days_ins)}"
                 i_accent = "accent-emerald"
-                i_badge = f'<div class="fin-badge-green">{SVG_CHECK_SM} Polisa aktywna</div>'
+                i_badge = (
+                    f'<div class="fin-badge-green">{SVG_CHECK_SM} Polisa aktywna</div>'
+                )
 
             st.markdown(
                 f'<div class="fin-card {i_accent}" style="padding: 16px 18px;">'
                 f'<div class="fin-title">{SVG_SHIELD_SM} Koniec ubezpieczenia</div>'
                 f'<div class="fin-value" style="font-size: 1.45rem; margin-bottom: 10px;">{i_val_html}</div>'
-                f'{i_badge}'
+                f"{i_badge}"
                 f'<div class="fin-date">{SVG_CLOCK} Ważne do: {ins_date_str}</div>'
-                f'</div>',
+                f"</div>",
                 unsafe_allow_html=True,
             )
         else:
@@ -2320,18 +2519,26 @@ if st.session_state.page == "dashboard":
                 f'<div class="fin-value" style="font-size: 1.25rem; color:#94a3b8; margin-bottom: 10px;">Nie ustawiono daty</div>'
                 f'<div class="fin-badge-amber">{SVG_ALERT_SM} Uzupełnij termin polisy</div>'
                 f'<div class="fin-date">{SVG_CLOCK} Ustaw datę w panelu Admina</div>'
-                f'</div>',
+                f"</div>",
                 unsafe_allow_html=True,
             )
 
     if is_admin:
-        with st.expander("Ustawienia umowy, kaucji, płatności i ubezpieczenia", icon=":material/edit_calendar:", expanded=False):
+        with st.expander(
+            "Ustawienia umowy, kaucji, płatności i ubezpieczenia",
+            icon=":material/edit_calendar:",
+            expanded=False,
+        ):
             with st.form("legal_dates_form"):
                 f_c1, f_c2 = st.columns(2)
                 with f_c1:
                     new_lease_end = st.date_input(
                         "Data końca umowy najmu",
-                        value=lease_end_date if lease_end_date else today + timedelta(days=365),
+                        value=(
+                            lease_end_date
+                            if lease_end_date
+                            else today + timedelta(days=365)
+                        ),
                     )
                     new_deposit = st.number_input(
                         "Pobrana kaucja zwrotna (zł)",
@@ -2342,7 +2549,11 @@ if st.session_state.page == "dashboard":
                 with f_c2:
                     new_ins_end = st.date_input(
                         "Data końca ubezpieczenia mieszkania",
-                        value=insurance_end_date if insurance_end_date else today + timedelta(days=365),
+                        value=(
+                            insurance_end_date
+                            if insurance_end_date
+                            else today + timedelta(days=365)
+                        ),
                     )
                     new_due_day = st.number_input(
                         "Dzień terminu płatności czynszu (1–28)",
@@ -2352,7 +2563,12 @@ if st.session_state.page == "dashboard":
                         step=1,
                     )
 
-                if st.form_submit_button("Zapisz daty i kaucję", icon=":material/save:", use_container_width=True, type="primary"):
+                if st.form_submit_button(
+                    "Zapisz daty i kaucję",
+                    icon=":material/save:",
+                    use_container_width=True,
+                    type="primary",
+                ):
                     with engine.begin() as conn:
                         conn.execute(
                             text(
@@ -2370,6 +2586,7 @@ if st.session_state.page == "dashboard":
                                 "dd": int(new_due_day),
                             },
                         )
+                    clear_data_cache()
                     st.success("Zapisano ustawienia umowy i ubezpieczenia.")
                     st.rerun()
 
@@ -2431,23 +2648,89 @@ if st.session_state.page == "dashboard":
                     font=dict(size=10, color="#cbd5e1"),
                 ),
             )
-            st.plotly_chart(fig_pie, use_container_width=True, config={"displayModeBar": False})
+            st.plotly_chart(
+                fig_pie, use_container_width=True, config={"displayModeBar": False}
+            )
 
+    # Historia rozliczeń czynszu z możliwością bezpiecznego usuwania i cofania kwot (dla Admina)
     if not df_history.empty:
-        with st.expander("Ostatnie rozliczenia czynszu", icon=":material/receipt_long:"):
+        with st.expander(
+            "Ostatnie rozliczenia czynszu", icon=":material/receipt_long:"
+        ):
             for _, hrow in df_history.iterrows():
-                h_amt = fmt_zl(float(hrow["amount"]), 2)
-                h_tax = fmt_zl(float(hrow["tax_amount"]), 2)
+                h_id = int(hrow["id"])
+                h_amt_num = float(hrow["amount"])
+                h_tax_num = float(hrow["tax_amount"])
+                h_sav_num = float(hrow["savings_amount"])
+                h_amt = fmt_zl(h_amt_num, 2)
+                h_tax = fmt_zl(h_tax_num, 2)
+                sav_meta = (
+                    f" · Oszczędności: {fmt_zl(h_sav_num, 0)}" if h_sav_num > 0 else ""
+                )
+
                 h_html = (
                     f'<div class="activity-row">'
-                    f'<div>'
+                    f"<div>"
                     f'<div class="activity-note">{hrow["note"] or "Wpłata najmu"}</div>'
-                    f'<div class="activity-meta">{hrow["payment_date"]} · Podatek: {h_tax}</div>'
-                    f'</div>'
+                    f'<div class="activity-meta">{hrow["payment_date"]} · Podatek: {h_tax}{sav_meta}</div>'
+                    f"</div>"
                     f'<div class="activity-amount">+{h_amt}</div>'
-                    f'</div>'
+                    f"</div>"
                 )
-                st.markdown(h_html, unsafe_allow_html=True)
+
+                if is_admin:
+                    hc1, hc2 = st.columns([4.2, 1.1])
+                    hc1.markdown(h_html, unsafe_allow_html=True)
+                    with hc2:
+                        with st.popover(
+                            "Usuń", icon=":material/delete:", use_container_width=True
+                        ):
+                            revert_totals = st.checkbox(
+                                "Cofnij też kwoty z kafelków",
+                                value=True,
+                                key=f"rev_h_{h_id}",
+                            )
+                            st.caption(
+                                f"Przychód: -{h_amt} · Podatek: -{h_tax}"
+                                + (
+                                    f" · Oszczędności: -{fmt_zl(h_sav_num, 0)}"
+                                    if h_sav_num > 0
+                                    else ""
+                                )
+                            )
+                            if st.button(
+                                "Potwierdź usunięcie",
+                                icon=":material/delete_forever:",
+                                key=f"del_h_{h_id}",
+                                use_container_width=True,
+                                type="primary",
+                            ):
+                                with engine.begin() as conn:
+                                    conn.execute(
+                                        text(
+                                            "DELETE FROM income_history WHERE id = :id"
+                                        ),
+                                        {"id": h_id},
+                                    )
+                                    if revert_totals:
+                                        conn.execute(
+                                            text(
+                                                "UPDATE settings SET "
+                                                "total_rent_income = GREATEST(0, COALESCE(total_rent_income, 0) - :net), "
+                                                "total_tax_paid = GREATEST(0, COALESCE(total_tax_paid, 0) - :tax), "
+                                                "total_savings = GREATEST(0, COALESCE(total_savings, 0) - :sav) "
+                                                "WHERE id = 1"
+                                            ),
+                                            {
+                                                "net": h_amt_num,
+                                                "tax": h_tax_num,
+                                                "sav": h_sav_num,
+                                            },
+                                        )
+                                clear_data_cache()
+                                st.rerun()
+                else:
+                    st.markdown(h_html, unsafe_allow_html=True)
 
     st.markdown("---")
 
@@ -2503,9 +2786,15 @@ if st.session_state.page == "dashboard":
         else pd.DataFrame()
     )
     if len(df_filtered_meters) >= 2:
-        with st.expander("Wykres zużycia mediów w czasie", icon=":material/show_chart:"):
-            chosen_m = st.selectbox("Wybierz medium do analizy", meter_types, key="chart_meter_sel")
-            sub_chart = df_filtered_meters[df_filtered_meters["meter_type"] == chosen_m].sort_values("reading_date")
+        with st.expander(
+            "Wykres zużycia mediów w czasie", icon=":material/show_chart:"
+        ):
+            chosen_m = st.selectbox(
+                "Wybierz medium do analizy", meter_types, key="chart_meter_sel"
+            )
+            sub_chart = df_filtered_meters[
+                df_filtered_meters["meter_type"] == chosen_m
+            ].sort_values("reading_date")
             if len(sub_chart) >= 2:
                 fig_m = go.Figure()
                 fig_m.add_trace(
@@ -2529,19 +2818,32 @@ if st.session_state.page == "dashboard":
                     xaxis=dict(showgrid=False),
                     yaxis=dict(gridcolor="rgba(255,255,255,0.06)"),
                 )
-                st.plotly_chart(fig_m, use_container_width=True, config={"displayModeBar": False})
+                st.plotly_chart(
+                    fig_m, use_container_width=True, config={"displayModeBar": False}
+                )
             else:
-                st.info("Dodaj co najmniej 2 odczyty tego licznika, aby zobaczyć wykres trendu.")
+                st.info(
+                    "Dodaj co najmniej 2 odczyty tego licznika, aby zobaczyć wykres trendu."
+                )
 
     if is_admin:
-        with st.expander("Dodaj nowy odczyt licznika", icon=":material/add_circle:", expanded=False):
+        with st.expander(
+            "Dodaj nowy odczyt licznika", icon=":material/add_circle:", expanded=False
+        ):
             with st.form("meter_f", clear_on_submit=True):
                 m_date = st.date_input("Data odczytu", value=today)
                 m_type = st.selectbox("Licznik", meter_types)
-                m_val = st.number_input("Wskazanie licznika", min_value=0.0, step=0.1, format="%.2f")
+                m_val = st.number_input(
+                    "Wskazanie licznika", min_value=0.0, step=0.1, format="%.2f"
+                )
                 m_note = st.text_input("Notatka (opcjonalnie)")
 
-                if st.form_submit_button("Zapisz odczyt", icon=":material/save:", use_container_width=True, type="primary"):
+                if st.form_submit_button(
+                    "Zapisz odczyt",
+                    icon=":material/save:",
+                    use_container_width=True,
+                    type="primary",
+                ):
                     with engine.begin() as conn:
                         conn.execute(
                             text(
@@ -2550,6 +2852,7 @@ if st.session_state.page == "dashboard":
                             ),
                             {"d": m_date, "t": m_type, "v": m_val, "n": m_note},
                         )
+                    clear_data_cache()
                     st.rerun()
 
     with st.expander("Historia pomiarów", icon=":material/history:"):
@@ -2557,12 +2860,25 @@ if st.session_state.page == "dashboard":
             for _, row in df_filtered_meters.iterrows():
                 with st.container(border=True):
                     c_m1, c_m2 = st.columns([3, 1])
-                    c_m1.markdown(f"**{row['meter_type']}** — Stan: **{row['value']:.2f}**")
-                    c_m1.caption(f"Data: {row['reading_date']} | {row['note'] or 'Brak notatki'}")
+                    c_m1.markdown(
+                        f"**{row['meter_type']}** — Stan: **{row['value']:.2f}**"
+                    )
+                    c_m1.caption(
+                        f"Data: {row['reading_date']} | {row['note'] or 'Brak notatki'}"
+                    )
                     if is_admin:
-                        if c_m2.button("Usuń", icon=":material/delete:", key=f"del_m_{row['id']}", use_container_width=True):
+                        if c_m2.button(
+                            "Usuń",
+                            icon=":material/delete:",
+                            key=f"del_m_{row['id']}",
+                            use_container_width=True,
+                        ):
                             with engine.begin() as conn:
-                                conn.execute(text("DELETE FROM meters WHERE id=:id"), {"id": row["id"]})
+                                conn.execute(
+                                    text("DELETE FROM meters WHERE id=:id"),
+                                    {"id": row["id"]},
+                                )
+                            clear_data_cache()
                             st.rerun()
         else:
             st.info("Brak zapisanych odczytów.")
@@ -2579,29 +2895,42 @@ if st.session_state.page == "dashboard":
         total_t = len(df_tasks)
         done_t = len(df_tasks[df_tasks["status"] == "Zrobione"])
         pct_t = (done_t / total_t) * 100.0 if total_t > 0 else 0.0
-        rem_budget = float(df_tasks[df_tasks["status"] != "Zrobione"]["estimated_cost"].sum())
+        rem_budget = float(
+            df_tasks[df_tasks["status"] != "Zrobione"]["estimated_cost"].sum()
+        )
 
         st.markdown(
             f'<div class="fin-card accent-purple" style="padding: 15px 18px; margin-bottom: 14px;">'
             f'<div class="prog-head" style="margin-bottom: 8px;">'
-            f'<span>Postęp prac: <strong>{done_t} / {total_t}</strong> ukończonych</span>'
+            f"<span>Postęp prac: <strong>{done_t} / {total_t}</strong> ukończonych</span>"
             f'<span style="color:#c084fc;">{pct_t:.0f}% · Planowany koszt pozostałych: {fmt_zl(rem_budget, 0)}</span>'
-            f'</div>'
+            f"</div>"
             f'<div class="prog-track"><div class="prog-fill-purple" style="width: {pct_t:.0f}%;"></div></div>'
-            f'</div>',
+            f"</div>",
             unsafe_allow_html=True,
         )
 
     if is_admin:
-        with st.expander("Dodaj nowe zadanie remontowe", icon=":material/add_task:", expanded=False):
+        with st.expander(
+            "Dodaj nowe zadanie remontowe", icon=":material/add_task:", expanded=False
+        ):
             with st.form("task_f", clear_on_submit=True):
                 t_title = st.text_input("Opis zadania lub zakupu")
                 t_prio = st.selectbox("Priorytet", ["Pilne", "Standard", "Drobiazg"])
-                t_cost = st.number_input("Szacowany koszt (zł)", min_value=0.0, step=50.0)
-                t_who = st.text_input("Osoba odpowiedzialna", placeholder="np. Hubert / Hydraulik")
+                t_cost = st.number_input(
+                    "Szacowany koszt (zł)", min_value=0.0, step=50.0
+                )
+                t_who = st.text_input(
+                    "Osoba odpowiedzialna", placeholder="np. Hubert / Hydraulik"
+                )
 
                 if (
-                    st.form_submit_button("Dodaj zadanie", icon=":material/check:", use_container_width=True, type="primary")
+                    st.form_submit_button(
+                        "Dodaj zadanie",
+                        icon=":material/check:",
+                        use_container_width=True,
+                        type="primary",
+                    )
                     and t_title
                 ):
                     with engine.begin() as conn:
@@ -2613,6 +2942,7 @@ if st.session_state.page == "dashboard":
                             ),
                             {"t": t_title, "p": t_prio, "c": t_cost, "w": t_who},
                         )
+                    clear_data_cache()
                     st.rerun()
 
     if not df_tasks.empty:
@@ -2630,18 +2960,49 @@ if st.session_state.page == "dashboard":
                 if is_admin:
                     b1, b2, b3 = st.columns(3)
                     if row["status"] != "W trakcie":
-                        if b1.button("W trakcie", icon=":material/pending:", key=f"p_{row['id']}", use_container_width=True):
+                        if b1.button(
+                            "W trakcie",
+                            icon=":material/pending:",
+                            key=f"p_{row['id']}",
+                            use_container_width=True,
+                        ):
                             with engine.begin() as conn:
-                                conn.execute(text("UPDATE renovations SET status='W trakcie' WHERE id=:id"), {"id": row["id"]})
+                                conn.execute(
+                                    text(
+                                        "UPDATE renovations SET status='W trakcie' WHERE id=:id"
+                                    ),
+                                    {"id": row["id"]},
+                                )
+                            clear_data_cache()
                             st.rerun()
                     if row["status"] != "Zrobione":
-                        if b2.button("Zrobione", icon=":material/task_alt:", key=f"d_{row['id']}", use_container_width=True):
+                        if b2.button(
+                            "Zrobione",
+                            icon=":material/task_alt:",
+                            key=f"d_{row['id']}",
+                            use_container_width=True,
+                        ):
                             with engine.begin() as conn:
-                                conn.execute(text("UPDATE renovations SET status='Zrobione' WHERE id=:id"), {"id": row["id"]})
+                                conn.execute(
+                                    text(
+                                        "UPDATE renovations SET status='Zrobione' WHERE id=:id"
+                                    ),
+                                    {"id": row["id"]},
+                                )
+                            clear_data_cache()
                             st.rerun()
-                    if b3.button("Usuń", icon=":material/delete:", key=f"del_{row['id']}", use_container_width=True):
+                    if b3.button(
+                        "Usuń",
+                        icon=":material/delete:",
+                        key=f"del_{row['id']}",
+                        use_container_width=True,
+                    ):
                         with engine.begin() as conn:
-                            conn.execute(text("DELETE FROM renovations WHERE id=:id"), {"id": row["id"]})
+                            conn.execute(
+                                text("DELETE FROM renovations WHERE id=:id"),
+                                {"id": row["id"]},
+                            )
+                        clear_data_cache()
                         st.rerun()
     else:
         st.info("Brak zadań na liście.")
@@ -2688,17 +3049,45 @@ elif st.session_state.page == "compound":
         )
 
     if is_admin:
-        with st.expander("Konfiguracja parametrów oszczędności", icon=":material/settings:", expanded=False):
+        with st.expander(
+            "Konfiguracja parametrów oszczędności",
+            icon=":material/settings:",
+            expanded=False,
+        ):
             with st.form("admin_savings_settings"):
-                new_earned = st.number_input("Dotychczas wypracowane odsetki (zł)", min_value=0.0, value=earned_interest, step=50.0)
-                new_month = st.number_input("Miesięczna dopłata z najmu (zł)", min_value=0.0, value=db_month, step=100.0)
-                new_rate = st.number_input("Roczne oprocentowanie konta (%)", min_value=0.1, max_value=25.0, value=db_rate, step=0.25)
-                if st.form_submit_button("Zapisz parametry", icon=":material/save:", use_container_width=True, type="primary"):
+                new_earned = st.number_input(
+                    "Dotychczas wypracowane odsetki (zł)",
+                    min_value=0.0,
+                    value=earned_interest,
+                    step=50.0,
+                )
+                new_month = st.number_input(
+                    "Miesięczna dopłata z najmu (zł)",
+                    min_value=0.0,
+                    value=db_month,
+                    step=100.0,
+                )
+                new_rate = st.number_input(
+                    "Roczne oprocentowanie konta (%)",
+                    min_value=0.1,
+                    max_value=25.0,
+                    value=db_rate,
+                    step=0.25,
+                )
+                if st.form_submit_button(
+                    "Zapisz parametry",
+                    icon=":material/save:",
+                    use_container_width=True,
+                    type="primary",
+                ):
                     with engine.begin() as conn:
                         conn.execute(
-                            text("UPDATE settings SET earned_interest=:e, monthly_deposit=:m, interest_rate=:r WHERE id=1"),
+                            text(
+                                "UPDATE settings SET earned_interest=:e, monthly_deposit=:m, interest_rate=:r WHERE id=1"
+                            ),
                             {"e": new_earned, "m": new_month, "r": new_rate},
                         )
+                    clear_data_cache()
                     st.success("Zaktualizowano parametry oszczędności.")
                     st.rerun()
 
@@ -2764,13 +3153,15 @@ elif st.session_state.page == "compound":
         con += db_month
         if m % 12 == 0:
             yr = int(m / 12)
-            history.append({
-                "Rok": yr,
-                "Okres": f"{yr} l. ({today.year + yr})",
-                "Wpłacony kapitał (zł)": round(con),
-                "Przyszłe odsetki netto (zł)": round(bal - con),
-                "Kapitał końcowy netto (zł)": round(bal),
-            })
+            history.append(
+                {
+                    "Rok": yr,
+                    "Okres": f"{yr} l. ({today.year + yr})",
+                    "Wpłacony kapitał (zł)": round(con),
+                    "Przyszłe odsetki netto (zł)": round(bal - con),
+                    "Kapitał końcowy netto (zł)": round(bal),
+                }
+            )
 
     df_c = pd.DataFrame(history)
 
@@ -2810,5 +3201,5 @@ elif st.session_state.page == "compound":
     )
     st.dataframe(df_c.set_index("Rok"), use_container_width=True)
 
-# Animacja liczników GSAP + śnieg na pierwszym planie na dashboardzie
-render_snow_and_animations(mode="dashboard", run_gsap=True)
+# Animacja liczników GSAP + śnieg + ikona aplikacji
+render_snow_and_animations(mode="dashboard", run_gsap=True, is_winter=IS_WINTER)
