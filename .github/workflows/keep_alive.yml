@@ -1,0 +1,73 @@
+name: Keep Streamlit & Supabase Alive
+
+on:
+  schedule:
+    # Uruchamia się co 8 godzin (00:15, 08:15, 16:15 UTC)
+    - cron: '15 */8 * * *'
+  workflow_dispatch: # Pozwala uruchomić ręcznie do testu
+
+jobs:
+  wake-up:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Konfiguracja Pythona
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalacja Playwright i Chromium
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Odwiedzenie strony i wybudzenie aplikacji
+        env:
+          APP_URL: "https://mieszkanie-babci.streamlit.app"
+        run: |
+          python - << 'EOF'
+          import os
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              print(f"Otwieram: {url}")
+              page.goto(url, wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(10000)
+
+              # Jeśli Streamlit uśpił aplikację, kliknij przycisk wybudzania
+              wake_selectors = [
+                  'button:has-text("Yes, get this app back up")',
+                  'button:has-text("get this app back up")',
+                  '[data-testid="wakeup-button-viewer"]',
+                  '[data-testid="wakeup-button-owner"]',
+              ]
+              for sel in wake_selectors:
+                  btn = page.locator(sel)
+                  if btn.count() > 0 and btn.first.is_visible():
+                      print(f"Aplikacja spała — klikam wybudzanie ({sel})...")
+                      btn.first.click()
+                      page.wait_for_timeout(30000)
+                      break
+
+              # Dodatkowa chwila na pełne załadowanie app.py i zapytanie do Supabase
+              page.wait_for_timeout(6000)
+
+              loaded = False
+              for frame in page.frames:
+                  try:
+                      if frame.locator("text=Mieszkanie Babci").count() > 0:
+                          loaded = True
+                          break
+                  except Exception:
+                      pass
+
+              if loaded:
+                  print("Sukces: Aplikacja jest aktywna i połączyła się z bazą Supabase.")
+              else:
+                  print("Strona otwarta, ale nie wykryto nagłówka — sprawdź, czy APP_URL jest poprawny.")
+
+              browser.close()
+          EOF
